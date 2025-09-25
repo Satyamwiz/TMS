@@ -1,0 +1,105 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("MONGODB_URI")
+}
+
+model User {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(teacher)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations (embedded in MongoDB)
+  subjects     Subject[]
+  tasks        Task[]
+  createdTasks Task[]     @relation("TaskCreator")
+  timetables   Timetable[]
+  timetableSlots TimetableSlot[]
+
+  @@map("users")
+}
+
+model Subject {
+  id             String @id @default(auto()) @map("_id") @db.ObjectId
+  name           String @unique
+  weeklyLectures Int
+  teacherId      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations (embedded in MongoDB)
+  teacher   User       @relation(fields: [teacherId], references: [id])
+  slots     TimetableSlot[]
+
+  @@map("subjects")
+}
+
+model Task {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String
+  assignedTo  String
+  status      TaskStatus @default(pending)
+  deadline    DateTime
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations (embedded in MongoDB)
+  assignee User @relation(fields: [assignedTo], references: [id])
+  creator  User @relation("TaskCreator", fields: [createdBy], references: [id])
+
+  @@map("tasks")
+}
+
+model Timetable {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  weekStart   DateTime
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations (embedded in MongoDB)
+  creator User           @relation(fields: [createdBy], references: [id])
+  slots   TimetableSlot[]
+
+  @@map("timetables")
+}
+
+model TimetableSlot {
+  id         String @id @default(auto()) @map("_id") @db.ObjectId
+  day        String
+  time       String
+  subjectId  String
+  teacherId  String
+  room       String
+  timetableId String
+
+  // Relations (embedded in MongoDB)
+  subject   Subject   @relation(fields: [subjectId], references: [id])
+  teacher   User      @relation(fields: [teacherId], references: [id])
+  timetable Timetable @relation(fields: [timetableId], references: [id])
+
+  @@map("timetable_slots")
+}
+
+enum Role {
+  hod
+  teacher
+}
+
+enum TaskStatus {
+  pending
+  in_progress
+  completed
+}
